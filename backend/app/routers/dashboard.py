@@ -13,8 +13,18 @@ from app.repositories.notification_repository import NotificationRepository
 from app.models.attendance import AttendanceStatus
 from app.models.attendance_session import SessionStatus
 from app.models.notification import NotificationStatus
+from app.security.dependencies import (
+    get_current_user_dependency,
+    require_admin,
+    require_admin_or_teacher,
+)
+from app.schemas.user import UserResponse
 
-router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+router = APIRouter(
+    prefix="/dashboard",
+    tags=["Dashboard"],
+    dependencies=[Depends(require_admin_or_teacher)],
+)
 
 @router.get("/statistics")
 async def get_dashboard_statistics(db: Session = Depends(get_db)):
@@ -89,10 +99,20 @@ async def get_dashboard_statistics(db: Session = Depends(get_db)):
         )
 
 @router.get("/teacher-statistics/{teacher_id}")
-async def get_teacher_dashboard_statistics(teacher_id: int, db: Session = Depends(get_db)):
+async def get_teacher_dashboard_statistics(
+    teacher_id: int,
+    db: Session = Depends(get_db),
+    current_user: UserResponse = Depends(get_current_user_dependency),
+):
     """
     Get dashboard statistics for a specific teacher.
     """
+    if current_user.id != teacher_id and current_user.role.value != "ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Teachers may only view their own dashboard statistics",
+        )
+
     try:
         student_repo = StudentRepository(db)
         class_repo = ClassRepository(db)

@@ -66,7 +66,8 @@ def get_current_user(current_user: UserResponse = Depends(get_current_user_depen
     return current_user
 
 @router.post("/refresh")
-def refresh_token(token_request: RefreshTokenRequest, db: Session = Depends(get_db)):
+@limiter.limit("10/minute")
+def refresh_token(request: Request, token_request: RefreshTokenRequest, db: Session = Depends(get_db)):
     """
     Refresh access token using refresh token.
     """
@@ -106,8 +107,6 @@ def refresh_token(token_request: RefreshTokenRequest, db: Session = Depends(get_
     }
 
 @router.post("/logout")
-def logout():
-    """
-    Logout user (client-side token invalidation).
-    """
+def logout(current_user: UserResponse = Depends(get_current_user_dependency)):
+    """Logout the authenticated user. Client devices must discard both tokens."""
     return {"message": "Successfully logged out"}

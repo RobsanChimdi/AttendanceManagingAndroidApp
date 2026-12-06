@@ -3,8 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:edutrack_ai/main.dart';
 import 'package:edutrack_ai/models/auth_models.dart';
+import 'package:edutrack_ai/network/api_client.dart';
 
 void main() {
+  test('API client sends the configured bearer token', () {
+    ApiClient.setAuthToken('test-token');
+    expect(ApiClient.dio.options.headers['Authorization'], 'Bearer test-token');
+    ApiClient.clearAuthToken();
+  });
+
   testWidgets('Login screen renders correctly', (WidgetTester tester) async {
     await tester.pumpWidget(const ProviderScope(child: MyApp()));
     await tester.pumpAndSettle();

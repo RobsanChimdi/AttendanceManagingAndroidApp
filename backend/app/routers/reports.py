@@ -8,8 +8,13 @@ from app.repositories.report_repository import ReportRepository
 from app.schemas.report import ReportFilter, AttendanceReportRecord, AttendanceReportResponse, ReportSummary
 from app.utils.csv_export import CSVExportUtility
 from app.utils.pdf_export import PDFExportUtility
+from app.security.dependencies import require_admin_or_teacher
 
-router = APIRouter(prefix="/reports", tags=["Reports"])
+router = APIRouter(
+    prefix="/reports",
+    tags=["Reports"],
+    dependencies=[Depends(require_admin_or_teacher)],
+)
 
 
 def _attendance_report_response(records, total_count, skip, limit, summary=None):

@@ -25,6 +25,10 @@ class ConnectionManager:
         Accept an incoming WebSocket connection and register it to a channel.
         """
         await websocket.accept()
+        self.register(websocket, channel)
+
+    def register(self, websocket: WebSocket, channel: str = "all"):
+        """Register a connection that has already completed its handshake."""
         self.active_connections.add(websocket)
         
         if channel not in self.channel_connections:

@@ -1,21 +1,26 @@
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 
+import '../config/app_config.dart';
+
 class ApiClient {
-  static const String _defaultBaseUrl = kIsWeb
-      ? 'http://localhost:8000'
-      : 'http://10.0.2.2:8000';
+  static final String _baseUrl = AppConfig.apiBaseUrl;
 
   static final Dio _dio = Dio(
     BaseOptions(
-      baseUrl: const String.fromEnvironment(
-        'API_URL',
-        defaultValue: _defaultBaseUrl,
-      ),
+      baseUrl: _validatedBaseUrl,
       connectTimeout: const Duration(seconds: 30),
       receiveTimeout: const Duration(seconds: 30),
     ),
   );
+
+  static String get _validatedBaseUrl {
+    final uri = Uri.parse(_baseUrl);
+    if (!kDebugMode && uri.scheme != 'https') {
+      throw StateError('Release builds require an HTTPS API_URL.');
+    }
+    return _baseUrl;
+  }
 
   static Dio get dio => _dio;
 

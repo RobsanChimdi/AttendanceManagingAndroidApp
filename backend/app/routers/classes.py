@@ -4,8 +4,13 @@ from typing import List
 from app.database import get_db
 from app.services.class_service import ClassService
 from app.schemas.class_model import ClassCreate, ClassUpdate, ClassResponse
+from app.security.dependencies import require_admin, require_admin_or_teacher
 
-router = APIRouter(prefix="/classes", tags=["Classes"])
+router = APIRouter(
+    prefix="/classes",
+    tags=["Classes"],
+    dependencies=[Depends(require_admin_or_teacher)],
+)
 
 @router.get("/", response_model=List[ClassResponse])
 def list_classes(
@@ -28,7 +33,11 @@ def get_class(class_id: int, db: Session = Depends(get_db)):
     return class_service.get_class(class_id)
 
 @router.post("/", response_model=ClassResponse, status_code=status.HTTP_201_CREATED)
-def create_class(class_in: ClassCreate, db: Session = Depends(get_db)):
+def create_class(
+    class_in: ClassCreate,
+    db: Session = Depends(get_db),
+    current_user=Depends(require_admin),
+):
     """
     Create a new class.
     """
@@ -36,7 +45,12 @@ def create_class(class_in: ClassCreate, db: Session = Depends(get_db)):
     return class_service.create_class(class_in)
 
 @router.put("/{class_id}", response_model=ClassResponse)
-def update_class(class_id: int, class_in: ClassUpdate, db: Session = Depends(get_db)):
+def update_class(
+    class_id: int,
+    class_in: ClassUpdate,
+    db: Session = Depends(get_db),
+    current_user=Depends(require_admin),
+):
     """
     Update an existing class.
     """
@@ -44,7 +58,11 @@ def update_class(class_id: int, class_in: ClassUpdate, db: Session = Depends(get
     return class_service.update_class(class_id, class_in)
 
 @router.delete("/{class_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_class(class_id: int, db: Session = Depends(get_db)):
+def delete_class(
+    class_id: int,
+    db: Session = Depends(get_db),
+    current_user=Depends(require_admin),
+):
     """
     Delete a class.
     """
