@@ -9,12 +9,21 @@ from app.schemas.report import ReportFilter, AttendanceReportRecord, AttendanceR
 from app.utils.csv_export import CSVExportUtility
 from app.utils.pdf_export import PDFExportUtility
 from app.security.dependencies import require_admin_or_teacher
+from app.models.user import UserRole
+from app.schemas.user import UserResponse
 
 router = APIRouter(
     prefix="/reports",
     tags=["Reports"],
     dependencies=[Depends(require_admin_or_teacher)],
 )
+
+def get_report_repository(
+    db: Session = Depends(get_db),
+    current_user: UserResponse = Depends(require_admin_or_teacher),
+) -> ReportRepository:
+    teacher_id = None if current_user.role == UserRole.ADMIN else current_user.id
+    return ReportRepository(db, teacher_id=teacher_id)
 
 
 def _attendance_report_response(records, total_count, skip, limit, summary=None):
@@ -37,13 +46,12 @@ async def get_attendance_report(
     method: Optional[str] = Query(None),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
-    db: Session = Depends(get_db),
+    repository: ReportRepository = Depends(get_report_repository),
 ):
     """Return real attendance records using the complete report filter set."""
     if report_date and (date_from or date_to):
         raise HTTPException(status_code=400, detail="Use report_date or a date range, not both")
     try:
-        repository = ReportRepository(db)
         records, total_count = repository.get_attendance_records_with_filters(
             date=report_date, date_from=date_from, date_to=date_to, grade=grade,
             class_id=class_id, section=section, student_id=student_id,
@@ -69,13 +77,13 @@ async def export_attendance_csv(
     student_id: Optional[int] = Query(None),
     status: Optional[str] = Query(None),
     method: Optional[str] = Query(None),
-    db: Session = Depends(get_db),
+    report_repo: ReportRepository = Depends(get_report_repository),
 ):
     """Export the complete filtered attendance report as CSV."""
     if report_date and (date_from or date_to):
         raise HTTPException(status_code=400, detail="Use report_date or a date range, not both")
     try:
-        records, _ = ReportRepository(db).get_attendance_records_with_filters(
+        records, _ = report_repo.get_attendance_records_with_filters(
             date=report_date, date_from=date_from, date_to=date_to, grade=grade,
             class_id=class_id, section=section, student_id=student_id,
             status=status, method=method, skip=0, limit=100000,
@@ -101,13 +109,13 @@ async def export_attendance_pdf(
     student_id: Optional[int] = Query(None),
     status: Optional[str] = Query(None),
     method: Optional[str] = Query(None),
-    db: Session = Depends(get_db),
+    report_repo: ReportRepository = Depends(get_report_repository),
 ):
     """Export the complete filtered attendance report as PDF."""
     if report_date and (date_from or date_to):
         raise HTTPException(status_code=400, detail="Use report_date or a date range, not both")
     try:
-        records, _ = ReportRepository(db).get_attendance_records_with_filters(
+        records, _ = report_repo.get_attendance_records_with_filters(
             date=report_date, date_from=date_from, date_to=date_to, grade=grade,
             class_id=class_id, section=section, student_id=student_id,
             status=status, method=method, skip=0, limit=100000,
@@ -132,13 +140,12 @@ async def get_daily_attendance_report(
     section: Optional[str] = Query(None, description="Filter by section"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
-    db: Session = Depends(get_db)
+    report_repo: ReportRepository = Depends(get_report_repository)
 ):
     """
     Get daily attendance report with optional filters.
     """
     try:
-        report_repo = ReportRepository(db)
         records, total_count, summary = report_repo.get_daily_attendance_report(
             report_date=report_date,
             grade=grade,
@@ -170,13 +177,12 @@ async def get_weekly_attendance_report(
     section: Optional[str] = Query(None, description="Filter by section"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
-    db: Session = Depends(get_db)
+    report_repo: ReportRepository = Depends(get_report_repository)
 ):
     """
     Get weekly attendance report (7 days from week_start).
     """
     try:
-        report_repo = ReportRepository(db)
         records, total_count, summary = report_repo.get_weekly_attendance_report(
             week_start=week_start,
             grade=grade,
@@ -210,13 +216,12 @@ async def get_monthly_attendance_report(
     section: Optional[str] = Query(None, description="Filter by section"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
-    db: Session = Depends(get_db)
+    report_repo: ReportRepository = Depends(get_report_repository)
 ):
     """
     Get monthly attendance report.
     """
     try:
-        report_repo = ReportRepository(db)
         records, total_count, summary = report_repo.get_monthly_attendance_report(
             year=year,
             month=month,
@@ -249,13 +254,12 @@ async def get_student_attendance_report(
     date_to: Optional[date] = Query(None, description="End date for filtering"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
-    db: Session = Depends(get_db)
+    report_repo: ReportRepository = Depends(get_report_repository)
 ):
     """
     Get attendance report for a specific student.
     """
     try:
-        report_repo = ReportRepository(db)
         records, total_count, summary = report_repo.get_student_attendance_report(
             student_id=student_id,
             date_from=date_from,
@@ -287,13 +291,12 @@ async def get_class_attendance_report(
     date_to: Optional[date] = Query(None, description="End date for filtering"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
-    db: Session = Depends(get_db)
+    report_repo: ReportRepository = Depends(get_report_repository)
 ):
     """
     Get attendance report for a specific class.
     """
     try:
-        report_repo = ReportRepository(db)
         records, total_count, summary = report_repo.get_class_attendance_report(
             class_id=class_id,
             date_from=date_from,
@@ -326,13 +329,12 @@ async def get_critical_attendance_report(
     section: Optional[str] = Query(None, description="Filter by section"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
-    db: Session = Depends(get_db)
+    report_repo: ReportRepository = Depends(get_report_repository)
 ):
     """
     Get report of students with critical attendance (below threshold).
     """
     try:
-        report_repo = ReportRepository(db)
         records, total_count = report_repo.get_critical_attendance_report(
             threshold=threshold,
             grade=grade,
@@ -361,13 +363,12 @@ async def export_daily_attendance_csv(
     grade: Optional[str] = Query(None, description="Filter by grade"),
     class_id: Optional[int] = Query(None, description="Filter by class ID"),
     section: Optional[str] = Query(None, description="Filter by section"),
-    db: Session = Depends(get_db)
+    report_repo: ReportRepository = Depends(get_report_repository)
 ):
     """
     Export daily attendance report as CSV.
     """
     try:
-        report_repo = ReportRepository(db)
         records, total_count, _ = report_repo.get_daily_attendance_report(
             report_date=report_date,
             grade=grade,
@@ -398,13 +399,12 @@ async def export_critical_attendance_csv(
     grade: Optional[str] = Query(None, description="Filter by grade"),
     class_id: Optional[int] = Query(None, description="Filter by class ID"),
     section: Optional[str] = Query(None, description="Filter by section"),
-    db: Session = Depends(get_db)
+    report_repo: ReportRepository = Depends(get_report_repository)
 ):
     """
     Export critical attendance report as CSV.
     """
     try:
-        report_repo = ReportRepository(db)
         records, total_count = report_repo.get_critical_attendance_report(
             threshold=threshold,
             grade=grade,
@@ -435,13 +435,12 @@ async def export_daily_attendance_pdf(
     grade: Optional[str] = Query(None, description="Filter by grade"),
     class_id: Optional[int] = Query(None, description="Filter by class ID"),
     section: Optional[str] = Query(None, description="Filter by section"),
-    db: Session = Depends(get_db)
+    report_repo: ReportRepository = Depends(get_report_repository)
 ):
     """
     Export daily attendance report as PDF document.
     """
     try:
-        report_repo = ReportRepository(db)
         records, total_count, _ = report_repo.get_daily_attendance_report(
             report_date=report_date,
             grade=grade,
@@ -475,13 +474,12 @@ async def export_critical_attendance_pdf(
     grade: Optional[str] = Query(None, description="Filter by grade"),
     class_id: Optional[int] = Query(None, description="Filter by class ID"),
     section: Optional[str] = Query(None, description="Filter by section"),
-    db: Session = Depends(get_db)
+    report_repo: ReportRepository = Depends(get_report_repository)
 ):
     """
     Export critical attendance report as PDF document.
     """
     try:
-        report_repo = ReportRepository(db)
         records, total_count = report_repo.get_critical_attendance_report(
             threshold=threshold,
             grade=grade,
@@ -508,4 +506,3 @@ async def export_critical_attendance_pdf(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to export critical PDF report: {e}"
         )
-

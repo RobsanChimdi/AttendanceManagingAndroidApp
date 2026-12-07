@@ -8,8 +8,9 @@ from app.models.student import Student
 from app.models.class_model import Class
 
 class ReportRepository:
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, teacher_id: Optional[int] = None):
         self.db = db
+        self.teacher_id = teacher_id
 
     def get_attendance_records_with_filters(
         self,
@@ -80,6 +81,8 @@ class ReportRepository:
         
         if method:
             conditions.append(Attendance.method == method)
+        if self.teacher_id is not None:
+            conditions.append(AttendanceSession.teacher_id == self.teacher_id)
         
         if conditions:
             query = query.filter(and_(*conditions))
@@ -262,9 +265,45 @@ class ReportRepository:
         """
         from app.repositories.student_repository import StudentRepository
         student_repo = StudentRepository(self.db)
+        teacher_percentages: Dict[int, float] = {}
         
-        # Get students with critical attendance
-        critical_students = student_repo.get_critical_attendance_students(threshold)
+        if self.teacher_id is None:
+            critical_students = student_repo.get_critical_attendance_students(threshold)
+            teacher_session_ids = None
+        else:
+            teacher_sessions = self.db.query(AttendanceSession).filter(
+                AttendanceSession.teacher_id == self.teacher_id,
+                AttendanceSession.status == SessionStatus.CLOSED,
+            ).all()
+            teacher_session_ids = [session.id for session in teacher_sessions]
+            student_ids = {
+                student_id
+                for student_id, in self.db.query(Attendance.student_id)
+                .filter(Attendance.session_id.in_(teacher_session_ids))
+                .distinct()
+                .all()
+            } if teacher_session_ids else set()
+            active_students = student_repo.get_active_students()
+            critical_students = []
+            sessions_by_class: Dict[int, List[int]] = {}
+            for session in teacher_sessions:
+                sessions_by_class.setdefault(session.class_id, []).append(session.id)
+            for student in active_students:
+                student_session_ids = sessions_by_class.get(student.class_id, [])
+                if student.id not in student_ids or not student_session_ids:
+                    continue
+                present_count = self.db.query(Attendance).filter(
+                    Attendance.student_id == student.id,
+                    Attendance.session_id.in_(student_session_ids),
+                    Attendance.status == AttendanceStatus.PRESENT,
+                ).count()
+                percentage = round(
+                    (present_count / len(student_session_ids)) * 100,
+                    2,
+                )
+                if percentage < threshold:
+                    critical_students.append(student)
+                    teacher_percentages[student.id] = percentage
         
         # Apply additional filters
         filtered_students = []
@@ -283,7 +322,10 @@ class ReportRepository:
         # Format records
         records = []
         for student in paginated_students:
-            attendance_pct = student_repo.calculate_attendance_percentage(student.id)
+            if teacher_session_ids is None:
+                attendance_pct = student_repo.calculate_attendance_percentage(student.id)
+            else:
+                attendance_pct = teacher_percentages[student.id]
             records.append({
                 'student_id': student.id,
                 'student_name': f"{student.first_name} {student.last_name}",

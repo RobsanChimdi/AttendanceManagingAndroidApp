@@ -16,17 +16,15 @@ from app.models.notification import NotificationStatus
 from app.security.dependencies import (
     get_current_user_dependency,
     require_admin,
-    require_admin_or_teacher,
 )
 from app.schemas.user import UserResponse
 
 router = APIRouter(
     prefix="/dashboard",
     tags=["Dashboard"],
-    dependencies=[Depends(require_admin_or_teacher)],
 )
 
-@router.get("/statistics")
+@router.get("/statistics", dependencies=[Depends(require_admin)])
 async def get_dashboard_statistics(db: Session = Depends(get_db)):
     """
     Get overall dashboard statistics for admin view.
@@ -181,7 +179,7 @@ async def get_teacher_dashboard_statistics(
             detail=f"Failed to get teacher dashboard statistics: {e}"
         )
 
-@router.get("/analytics/attendance-trend")
+@router.get("/analytics/attendance-trend", dependencies=[Depends(require_admin)])
 async def get_attendance_trend(
     days: int = 30,
     db: Session = Depends(get_db)
@@ -233,7 +231,7 @@ async def get_attendance_trend(
             detail=f"Failed to get attendance trend: {e}"
         )
 
-@router.get("/analytics/class-comparison")
+@router.get("/analytics/class-comparison", dependencies=[Depends(require_admin)])
 async def get_class_comparison(db: Session = Depends(get_db)):
     """
     Get attendance comparison across all classes.
@@ -294,7 +292,7 @@ async def get_class_comparison(db: Session = Depends(get_db)):
             detail=f"Failed to get class comparison: {e}"
         )
 
-@router.get("/analytics/grade-comparison")
+@router.get("/analytics/grade-comparison", dependencies=[Depends(require_admin)])
 async def get_grade_comparison(db: Session = Depends(get_db)):
     """
     Get attendance comparison across grades.
@@ -351,7 +349,7 @@ async def get_grade_comparison(db: Session = Depends(get_db)):
             detail=f"Failed to get grade comparison: {e}"
         )
 
-@router.get("/analytics/present-absent-distribution")
+@router.get("/analytics/present-absent-distribution", dependencies=[Depends(require_admin)])
 async def get_present_absent_distribution(db: Session = Depends(get_db)):
     """
     Get present vs absent distribution for today.
@@ -397,7 +395,7 @@ async def get_present_absent_distribution(db: Session = Depends(get_db)):
             detail=f"Failed to get present/absent distribution: {e}"
         )
 
-@router.get("/analytics/critical-attendance-breakdown")
+@router.get("/analytics/critical-attendance-breakdown", dependencies=[Depends(require_admin)])
 async def get_critical_attendance_breakdown(db: Session = Depends(get_db)):
     """
     Get breakdown of critical attendance by class and grade.
