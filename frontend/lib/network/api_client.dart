@@ -16,7 +16,10 @@ class ApiClient {
 
   static String get _validatedBaseUrl {
     final uri = Uri.parse(_baseUrl);
-    if (!kDebugMode && uri.scheme != 'https') {
+    const localHosts = {'localhost', '127.0.0.1', '10.0.2.2'};
+    final isLocalEndpoint = localHosts.contains(uri.host);
+
+    if (!kDebugMode && uri.scheme != 'https' && !isLocalEndpoint) {
       throw StateError('Release builds require an HTTPS API_URL.');
     }
     return _baseUrl;

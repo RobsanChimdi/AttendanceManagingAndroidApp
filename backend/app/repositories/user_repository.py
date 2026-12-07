@@ -14,4 +14,4 @@ class UserRepository(BaseRepository[User]):
         return self.db.query(User).filter(User.role == role).offset(skip).limit(limit).all()
 
     def get_teachers_count(self) -> int:
-        return self.db.query(User).filter(User.role == UserRole.teacher).count()
+        return self.db.query(User).filter(User.role == UserRole.TEACHER).count()
